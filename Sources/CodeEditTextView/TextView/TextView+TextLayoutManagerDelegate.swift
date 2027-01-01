@@ -30,6 +30,7 @@ extension TextView: TextLayoutManagerDelegate {
     public func textViewportSize() -> CGSize {
         if let scrollView = scrollView {
             var size = scrollView.contentSize
+            size.width -= scrollView.contentInsets.left + scrollView.contentInsets.right
             size.height -= scrollView.contentInsets.top + scrollView.contentInsets.bottom
             return size
         } else {

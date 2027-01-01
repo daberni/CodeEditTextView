@@ -169,7 +169,7 @@ extension TextView {
     /// - Returns: Whether or not the view was updated.
     @discardableResult
     public func updateFrameIfNeeded() -> Bool {
-        guard let scrollView else {
+        guard scrollView != nil else {
             // Without an enclosing scroll view there is no viewport to size against - the frame is managed
             // externally, and treating the available size as zero would collapse a wrap-enabled view's width.
             if isSelectable {
@@ -177,8 +177,7 @@ extension TextView {
             }
             return false
         }
-        var availableSize = scrollView.contentSize
-        availableSize.height -= scrollView.contentInsets.top + scrollView.contentInsets.bottom
+        let availableSize = textViewportSize()
 
         let extraHeight = availableSize.height * overscrollAmount
         let newHeight = max(layoutManager.estimatedHeight() + extraHeight, availableSize.height, 0)
