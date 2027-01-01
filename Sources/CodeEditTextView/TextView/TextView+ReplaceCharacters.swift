@@ -101,7 +101,9 @@ extension TextView {
         // position is measured from layout directly. Batch callers (undo/redo) pass `skipUpdateSelection` and
         // update selections and scroll themselves once all mutations are applied.
         if !skipUpdateSelection, let selection = selectionManager.textSelections.first {
-            let selectionRect = layoutManager.rectForOffset(selection.range.location) ?? selection.boundingRect
+            // The edited line has no fragments to measure until it is laid out.
+            layoutManager.layoutLines()
+            let selectionRect = rectToReveal(at: selection.range.location) ?? selection.boundingRect
             // `unobscuredVisibleRect`, not `visibleRect`: a caret sitting under the host's chrome is on screen
             // but not readable, and must still scroll into view.
             if !unobscuredVisibleRect.contains(selectionRect) {

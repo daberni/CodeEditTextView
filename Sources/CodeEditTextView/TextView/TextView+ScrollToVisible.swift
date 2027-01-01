@@ -32,12 +32,13 @@ extension TextView {
 
         // The frame is resized lazily on layout passes. After an edit that grows the document, the frame may not
         // include the target rect yet, and the clip view can't scroll past the document's current bounds. Resize
-        // first so the scroll target is reachable.
+        // first so the scroll target is reachable. The width of an edited line is only known once it is laid out.
+        layoutManager.layoutLines()
         updateFrameIfNeeded()
 
         let clipView = scrollView.contentView
         var remainingPasses = Self.maxScrollStabilizationPasses
-        while remainingPasses > 0, let rect = layoutManager.rectForOffset(offset) {
+        while remainingPasses > 0, let rect = rectToReveal(at: offset) {
             remainingPasses -= 1
             let origin = scrollOrigin(revealing: rect, in: scrollView)
             guard origin != clipView.bounds.origin else { break }
@@ -45,6 +46,20 @@ extension TextView {
             scrollView.reflectScrolledClipView(clipView)
             layoutManager.layoutLines()
             selectionManager.updateSelectionViews()
+        }
+    }
+
+    /// The character at `offset` with the insets beside it. A caret at the end of a line has no width of its own, so
+    /// without them it would stand just outside the view.
+    func rectToReveal(at offset: Int) -> CGRect? {
+        layoutManager.rectForOffset(offset).map { rect in
+            let insets = layoutManager.edgeInsets
+            return CGRect(
+                x: rect.minX - insets.left,
+                y: rect.minY,
+                width: rect.width + insets.horizontal,
+                height: rect.height
+            )
         }
     }
 

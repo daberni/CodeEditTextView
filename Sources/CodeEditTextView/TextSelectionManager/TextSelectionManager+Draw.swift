@@ -17,6 +17,7 @@ extension TextSelectionManager {
         // For each selection in the rect
         for textSelection in textSelections {
             if textSelection.range.isEmpty {
+                guard highlightSelectedLine else { continue }
                 drawHighlightedLine(
                     in: rect,
                     for: textSelection,

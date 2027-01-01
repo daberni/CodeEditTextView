@@ -78,4 +78,24 @@ struct TextViewTests {
 
         #expect(textView.string == "Hello World")
     }
+
+    @Test
+    func typingPastTheRightEdgeScrollsAlong() throws {
+        let frame = NSRect(x: 0, y: 0, width: 200, height: 100)
+        let window = NSWindow(contentRect: frame, styleMask: [], backing: .buffered, defer: true)
+        let scrollView = NSScrollView(frame: frame)
+        let textView = TextView(string: "", wrapLines: false)
+        textView.edgeInsets = HorizontalEdgeInsets(left: 8, right: 8)
+        scrollView.documentView = textView
+        window.contentView = scrollView
+        textView.updateFrameIfNeeded()
+        textView.selectionManager.setSelectedRange(.zero)
+        for edit in [String(repeating: "0123456789", count: 10), "a", "b"] {
+            textView.insertText(edit)
+            let caret = try #require(textView.layoutManager.rectForOffset(textView.textStorage.length))
+            #expect(caret.minX > 200)
+            // Leaves room for the caret itself.
+            #expect(textView.visibleRect.insetBy(dx: 2, dy: 0).contains(caret.origin), "\(edit)")
+        }
+    }
 }

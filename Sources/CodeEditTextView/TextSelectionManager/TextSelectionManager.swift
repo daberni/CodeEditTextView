@@ -343,6 +343,7 @@ public class TextSelectionManager: NSObject {
         cursorTimer.stopTimer()
         for textSelection in textSelections {
             textSelection.view?.removeFromSuperview()
+            textSelection.view = nil
         }
     }
 }

@@ -18,6 +18,7 @@ extension TextView {
     open override func becomeFirstResponder() -> Bool {
         isFirstResponder = true
         selectionManager.cursorTimer.resetTimer()
+        selectionManager.updateSelectionViews()
         needsDisplay = true
         NotificationCenter.default.post(name: Self.firstResponderDidChangeNotification, object: self)
         return super.becomeFirstResponder()

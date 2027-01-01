@@ -18,7 +18,7 @@ open class CursorView: NSView {
     /// The color of the cursor.
     public var color: NSColor {
         didSet {
-            layer?.backgroundColor = color.cgColor
+            needsDisplay = true
         }
     }
 
@@ -46,6 +46,14 @@ open class CursorView: NSView {
 
         frame.size.width = width
         wantsLayer = true
+    }
+
+    open override var wantsUpdateLayer: Bool {
+        true
+    }
+
+    /// Runs in the view's own appearance, which a dynamic color resolves for, and again when that changes.
+    open override func updateLayer() {
         layer?.backgroundColor = color.cgColor
     }
 
