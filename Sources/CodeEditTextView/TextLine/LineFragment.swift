@@ -130,11 +130,8 @@ public final class LineFragment: Identifiable, Equatable {
         }
         switch content.data {
         case .text(let ctLine):
-            return CTLineGetOffsetForStringIndex(
-                ctLine,
-                CTLineGetStringRange(ctLine).location + offset - position.offset,
-                nil
-            ) + position.xPos
+            let index = CTLineGetStringRange(ctLine).location + offset - position.offset
+            return ctLine.xPosition(forStringIndex: index) + position.xPos
         case .attachment:
             return position.xPos
         }

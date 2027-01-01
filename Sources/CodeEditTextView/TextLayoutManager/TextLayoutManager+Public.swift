@@ -190,15 +190,14 @@ extension TextLayoutManager {
         xPos: CGFloat,
         inLine linePosition: TextLineStorage<TextLine>.TextLinePosition
     ) -> Int? {
-        guard let (content, contentPosition) = fragment.findContent(atX: xPos - edgeInsets.left) else {
+        // Left of the text is its first character, as right of it is its end.
+        let fragmentX = max(xPos - edgeInsets.left, 0)
+        guard let (content, contentPosition) = fragment.findContent(atX: fragmentX) else {
             return nil
         }
         switch content.data {
         case .text(let ctLine):
-            let fragmentIndex = CTLineGetStringIndexForPosition(
-                ctLine,
-                CGPoint(x: xPos - edgeInsets.left - contentPosition.xPos, y: fragment.height/2)
-            )
+            let fragmentIndex = ctLine.stringIndex(atX: fragmentX - contentPosition.xPos)
             return fragmentIndex + contentPosition.offset + linePosition.range.location
         case .attachment:
             return contentPosition.offset + linePosition.range.location
