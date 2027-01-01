@@ -28,7 +28,7 @@ extension TextView {
 
     @objc open func cut(_ sender: AnyObject) {
         // Cut with only carets is a no-op: nothing is copied, and no text may be deleted.
-        guard selectionManager?.textSelections.contains(where: { !$0.range.isEmpty }) == true else {
+        guard isEditable, selectionManager?.textSelections.contains(where: { !$0.range.isEmpty }) == true else {
             return
         }
         copy(sender)
