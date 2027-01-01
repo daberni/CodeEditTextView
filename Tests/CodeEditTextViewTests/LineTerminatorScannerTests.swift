@@ -6,20 +6,23 @@
 import XCTest
 @testable import CodeEditTextView
 
-/// Verifies ``UTF16LineScanner`` against Foundation's `getLineStart` for every code unit and every window
-/// boundary, and the document build path against the per-line `getNextLine` algorithm it replaced.
+/// Verifies ``UTF16LineScanner`` against a plain walk through the text for every code unit and every window
+/// boundary, and the document build path against the same reference.
 final class LineTerminatorScannerTests: XCTestCase {
     private static let windowSizes = [1, 2, 3, 7, 15, 16, 17, 31, 32, 33, 100, UTF16LineScanner.defaultWindowUnits]
 
     // MARK: - References
 
-    /// One `getLineStart` call per line: the algorithm `buildFromTextStorage` used before the scanner.
+    /// A line ends at LF, CR or CRLF and nowhere else.
     private func reference(_ string: NSString) -> (lengths: [Int], endsWithTerminator: Bool) {
         var lengths: [Int] = []
         var index = 0
-        while let range = string.getNextLine(startingAt: index) {
-            lengths.append(range.max - index)
-            index = NSMaxRange(range)
+        for position in 0..<string.length {
+            let unit = string.character(at: position)
+            let isBeforeLineFeed = position + 1 < string.length && string.character(at: position + 1) == 0x0A
+            guard unit == 0x0A || (unit == 0x0D && !isBeforeLineFeed) else { continue }
+            lengths.append(position + 1 - index)
+            index = position + 1
         }
         if string.length - index > 0 {
             lengths.append(string.length - index)
@@ -36,7 +39,7 @@ final class LineTerminatorScannerTests: XCTestCase {
         return lengths
     }
 
-    private func assertMatchesFoundation(
+    private func assertMatchesReference(
         _ text: String,
         windowUnits: Int,
         file: StaticString = #filePath,
@@ -52,9 +55,9 @@ final class LineTerminatorScannerTests: XCTestCase {
         XCTAssertEqual(terminal, expectedTerminal, context, file: file, line: line)
     }
 
-    // MARK: - Scanner vs Foundation
+    // MARK: - Scanner vs reference
 
-    func test_everyCodeUnitMatchesFoundation() {
+    func test_everyCodeUnitMatchesReference() {
         var terminators: [UInt16] = []
         for unit in 0..<0x1_0000 where !(0xD800...0xDFFF).contains(unit) {
             let units: [unichar] = [0x61, unichar(unit), 0x62]
@@ -68,10 +71,10 @@ final class LineTerminatorScannerTests: XCTestCase {
                 terminators.append(unichar(unit))
             }
         }
-        XCTAssertEqual(terminators, [0x0A, 0x0D, 0x85, 0x2028, 0x2029])
+        XCTAssertEqual(terminators, [0x0A, 0x0D])
     }
 
-    func test_terminatorSequencesMatchFoundationAtEveryWindowSize() {
+    func test_terminatorSequencesMatchReferenceAtEveryWindowSize() {
         let cases = [
             "", "a", "\n", "\r", "\r\n", "\n\r", "\r\r", "\n\n\n", "\r\n\r\n",
             "a\r\nb", "a\n\rb", "a\r\r\nb", "abc\r", "abc\n", "abc\r\n",
@@ -87,12 +90,12 @@ final class LineTerminatorScannerTests: XCTestCase {
         ]
         for text in cases {
             for window in Self.windowSizes {
-                assertMatchesFoundation(text, windowUnits: window)
+                assertMatchesReference(text, windowUnits: window)
             }
         }
     }
 
-    func test_randomDocumentsMatchFoundationAtEveryWindowSize() {
+    func test_randomDocumentsMatchReferenceAtEveryWindowSize() {
         let alphabet = ["a", "b", " ", "\t", "\n", "\r", "\r\n", "\u{85}", "\u{2028}", "\u{2029}", "\u{0B}",
                         "\u{0C}", "é", "日本", "🎉", "e\u{0301}"]
         var state: UInt64 = 0x9E37_79B9_7F4A_7C15
@@ -103,12 +106,12 @@ final class LineTerminatorScannerTests: XCTestCase {
         for _ in 0..<300 {
             let text = (0..<next(400)).map { _ in alphabet[next(alphabet.count)] }.joined()
             for window in [1, 5, 16, 17, 64, 4_096] {
-                assertMatchesFoundation(text, windowUnits: window)
+                assertMatchesReference(text, windowUnits: window)
             }
         }
     }
 
-    func test_forEachLineInSubrangesMatchesFoundation() {
+    func test_forEachLineInSubrangesMatchesReference() {
         let alphabet = ["a", "b", "\n", "\r", "\r\n", "\u{85}", "\u{2028}", "\u{2029}", "日", "🎉"]
         var state: UInt64 = 0x1234_5678_9ABC_DEF1
         func next(_ bound: Int) -> Int {

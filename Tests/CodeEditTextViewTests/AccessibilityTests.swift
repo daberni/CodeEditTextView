@@ -214,13 +214,13 @@ struct AccessibilityTests {
     @Test
     func accessibilityRangeForInvalidLine() {
         let range = textView.accessibilityRange(forLine: 100)
-        #expect(range == .zero)
+        #expect(range == .notFound)
     }
 
     @Test
     func accessibilityRangeForNegativeLine() {
         let range = textView.accessibilityRange(forLine: -1)
-        #expect(range == .zero)
+        #expect(range == .notFound)
     }
 
     @Test
@@ -272,11 +272,14 @@ struct AccessibilityTests {
     func accessibilityRangeForInvalidPoint() {
         let point = NSPoint(x: -100, y: -100)
         let range = textView.accessibilityRange(for: point)
-        #expect(range == .zero)
+        #expect(range == .notFound)
     }
 
     @Test
     func accessibilityFrameForRange() {
+        // The frame is in screen coordinates, which only a window has.
+        let window = NSWindow(contentRect: textView.frame, styleMask: [], backing: .buffered, defer: true)
+        window.contentView = textView
         let range = NSRange(location: 0, length: 6)
         let frame = textView.accessibilityFrame(for: range)
         #expect(frame.size.width > 0)

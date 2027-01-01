@@ -107,9 +107,10 @@ extension CTTypesetter {
     /// - Parameter index: The index to check at.
     /// - Returns: True, if the character is a whitespace or punctuation character.
     private func ensureCharacterCanBreakLine(at index: Int, for string: NSAttributedString) -> Bool {
-        let subrange = (string.string as NSString).rangeOfComposedCharacterSequence(at: index)
-        let set = CharacterSet(charactersIn: (string.string as NSString).substring(with: subrange))
-        return set.isSubset(of: .whitespacesAndNewlines) || set.isSubset(of: .punctuationCharacters)
+        let text = string.string as NSString
+        let scalars = text.substring(with: text.rangeOfComposedCharacterSequence(at: index)).unicodeScalars
+        return scalars.allSatisfy(CharacterSet.whitespacesAndNewlines.contains)
+            || scalars.allSatisfy(CharacterSet.punctuationCharacters.contains)
     }
 
     /// Check if the break index is on a CRLF (`\r\n`) character, indicating a valid break position.
@@ -120,7 +121,7 @@ extension CTTypesetter {
             return false
         }
         let substringRange = NSRange(location: breakIndex - 1, length: 2)
-        let substring = string.attributedSubstring(from: substringRange).string
+        let substring = (string.string as NSString).substring(with: substringRange)
 
         return substring == LineEnding.carriageReturnLineFeed.rawValue
     }

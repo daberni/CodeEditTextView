@@ -271,7 +271,8 @@ extension TextLayoutManager {
         line.visibleStamp = ctx.passGeneration
 
         let linePositionNeedsLayout = line.needsLayout(maxWidth: ctx.cachedMaxLineLayoutWidth)
-        let lineNotEntirelyLaidOut = linePosition.height != linePosition.data.lineFragments.height
+        // Both heights are sums, which rounding keeps apart where the rows of a line are not all equally tall.
+        let lineNotEntirelyLaidOut = abs(linePosition.height - linePosition.data.lineFragments.height) > 0.01
 
         if ctx.forceLayout || linePositionNeedsLayout || wasNotVisible || lineNotEntirelyLaidOut {
             let (yAdjustment, _) = layoutLine(
