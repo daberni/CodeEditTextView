@@ -6,7 +6,7 @@
 import AppKit
 
 /// Core Text works out the carets of a line from its start for each of its own lookups, which hangs in a line of several
-/// hundred thousand characters. These look the glyphs up in their run instead.
+/// hundred thousand characters, and draws all of it wherever it is clipped. These look the glyphs up in their run instead.
 extension CTLine {
     /// The x position of a character, as `CTLineGetOffsetForStringIndex` gives it.
     func xPosition(forStringIndex index: Int) -> CGFloat {
@@ -30,6 +30,47 @@ extension CTLine {
         let cluster = runs[position].cluster(atX: xPos)
         let end = cluster.endX ?? endX(ofRun: position, in: runs)
         return xPos < (cluster.startX + end) / 2 ? cluster.range.lowerBound : cluster.range.upperBound
+    }
+
+    /// Draws the glyphs inside the clipping area of the context. Glyphs may reach over their own advance by up to `margin`.
+    /// - Parameters:
+    ///   - documentOffset: What to add to an index in the line for the one in the document.
+    ///   - colors: Asked for the range in the document that draws, and answers with the parts to draw in another color
+    ///     than their own; a later one covers an earlier one.
+    func drawVisiblePart(
+        in context: CGContext,
+        margin: CGFloat,
+        documentOffset: Int,
+        colors: (NSRange) -> [(range: NSRange, color: NSColor)]
+    ) {
+        let clip = context.boundingBoxOfClipPath
+        let origin = context.textPosition
+        let parts = visibleParts(in: (clip.minX - origin.x - margin)...(clip.maxX - origin.x + margin))
+        guard let start = parts.map(\.characters.lowerBound).min(),
+              let end = parts.map(\.characters.upperBound).max() else { return }
+        let drawn = NSRange(location: start + documentOffset, length: end - start)
+        var characterColors = [NSColor?](repeating: nil, count: drawn.length)
+        for (range, color) in colors(drawn) {
+            let colored = (range.location - drawn.location)..<(range.max - drawn.location)
+            for index in colored.clamped(to: characterColors.indices) { characterColors[index] = color }
+        }
+        for part in parts {
+            context.textPosition = origin
+            part.run.draw(part.glyphs, in: context) { characterColors[$0 - start] }
+        }
+    }
+
+    private func visibleParts(
+        in visible: ClosedRange<CGFloat>
+    ) -> [(run: CTRun, glyphs: Range<Int>, characters: Range<Int>)] {
+        let runs = glyphRuns
+        guard runs.allSatisfy(\.isLeftToRight) else { return runs.map { ($0, $0.glyphs, $0.characters) } }
+        // A line may have a run per word, so the ones left of the visible part are skipped as a whole.
+        let first = max(firstIndex(below: runs.count) { runs[$0].startX >= visible.lowerBound } - 1, 0)
+        return runs[first...].prefix { $0.startX <= visible.upperBound }.map { run in
+            let glyphs = run.glyphs(in: visible)
+            return (run, glyphs, run.characters(of: glyphs))
+        }
     }
 
     private var glyphRuns: [CTRun] {
@@ -65,6 +106,45 @@ private extension CTRun {
     var characters: Range<Int> {
         let range = CTRunGetStringRange(self)
         return range.location..<(range.location + range.length)
+    }
+
+    /// The glyphs that start in a stretch of the line, with the one before it that reaches into it.
+    func glyphs(in visible: ClosedRange<CGFloat>) -> Range<Int> {
+        let positions = positions(of: glyphs)
+        let end = firstIndex(below: positions.count) { positions[$0].x > visible.upperBound }
+        return max(firstIndex(below: end) { positions[$0].x >= visible.lowerBound } - 1, 0)..<end
+    }
+
+    /// The characters that glyphs of a run from left to right stand for.
+    func characters(of glyphs: Range<Int>) -> Range<Int> {
+        let end = glyphs.upperBound == self.glyphs.upperBound ? characters.upperBound : stringIndex(ofGlyph: glyphs.upperBound)
+        return stringIndex(ofGlyph: glyphs.lowerBound)..<end
+    }
+
+    /// Draws glyphs, each in the color of its character; `nil` stands for the color of the run.
+    func draw(_ glyphs: Range<Int>, in context: CGContext, color: (Int) -> NSColor?) {
+        // Core Text draws the line under marked text, and only with the run's own attributes.
+        let attributes = CTRunGetAttributes(self) as NSDictionary
+        let isUnderlined = attributes[NSAttributedString.Key.underlineStyle] != nil
+        let font = attributes[NSAttributedString.Key.font] as? NSFont
+        let colors = stringIndices(of: glyphs).map { isUnderlined ? nil : color($0) }
+        let positions = positions(of: glyphs)
+        var fontGlyphs = [CGGlyph](repeating: 0, count: glyphs.count)
+        CTRunGetGlyphs(self, CFRange(location: glyphs.lowerBound, length: glyphs.count), &fontGlyphs)
+        let origin = context.textPosition
+        var start = 0
+        while start < glyphs.count {
+            let drawn = colors[start]
+            let end = colors[start...].firstIndex { $0 != drawn } ?? glyphs.count
+            context.textPosition = origin
+            if let drawn, let font {
+                context.setFillColor(drawn.cgColor)
+                CTFontDrawGlyphs(font, Array(fontGlyphs[start..<end]), Array(positions[start..<end]), end - start, context)
+            } else {
+                CTRunDraw(self, context, CFRange(location: glyphs.lowerBound + start, length: end - start))
+            }
+            start = end
+        }
     }
 
     func cluster(containing stringIndex: Int) -> GlyphCluster {

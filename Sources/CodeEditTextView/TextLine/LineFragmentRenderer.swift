@@ -70,6 +70,7 @@ open class LineFragmentRenderer {
 
     public weak var textStorage: NSTextStorage?
     public weak var invisibleCharacterDelegate: InvisibleCharactersDelegate?
+    weak var renderDelegate: TextLayoutManagerRenderDelegate?
     private var attributedStringCache: [CacheKey: CTLine] = [:]
     /// Front of ``attributedStringCache`` for repeated identical instances; see `IdentityCacheKey`.
     private var identityCache: [IdentityCacheKey: CTLine] = [:]
@@ -165,6 +166,13 @@ open class LineFragmentRenderer {
                     x: currentPosition,
                     y: yPos + lineFragment.height - lineFragment.descent + (lineFragment.heightDifference/2)
                 ).pixelAligned
+                let lineStart = CTLineGetStringRange(ctLine).location
+                let documentOffset = lineFragment.documentRange.location + currentLocation - lineStart
+                let drawText = { [renderDelegate] in
+                    ctLine.drawVisiblePart(in: context, margin: lineFragment.height, documentOffset: documentOffset) {
+                        renderDelegate?.foregroundColors(in: $0) ?? []
+                    }
+                }
                 if lineFragment.hasVerticalGlyphOffsets {
                     // Core Text applies glyph positions in user space, so under the flipped text matrix a mark
                     // the font stacks above its base glyph lands below it. Draw such lines in an unflipped space
@@ -175,11 +183,11 @@ open class LineFragmentRenderer {
                     context.scaleBy(x: 1, y: -1)
                     context.textMatrix = .identity
                     context.textPosition = .zero
-                    CTLineDraw(ctLine, context)
+                    drawText()
                     context.restoreGState()
                 } else {
                     context.textPosition = baseline
-                    CTLineDraw(ctLine, context)
+                    drawText()
                 }
 
                 drawInvisibles(

@@ -33,6 +33,13 @@ public protocol TextLayoutManagerRenderDelegate: AnyObject {
     ) -> LineFragmentRenderer?
 
     func characterXPosition(in lineFragment: LineFragment, for offset: Int) -> CGFloat
+
+    /// Colors to draw parts of the text in, over those in the text storage; a later one covers an earlier one.
+    ///
+    /// Asked for whenever a line fragment draws, so new colors take a redraw of the text and no layout.
+    /// - Parameter range: The range in the document that draws.
+    /// - Returns: Ranges in the document with their colors.
+    func foregroundColors(in range: NSRange) -> [(range: NSRange, color: NSColor)]
 }
 
 public extension TextLayoutManagerRenderDelegate {
@@ -66,5 +73,9 @@ public extension TextLayoutManagerRenderDelegate {
 
     func characterXPosition(in lineFragment: LineFragment, for offset: Int) -> CGFloat {
         lineFragment._xPos(for: offset)
+    }
+
+    func foregroundColors(in range: NSRange) -> [(range: NSRange, color: NSColor)] {
+        []
     }
 }

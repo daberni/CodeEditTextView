@@ -149,6 +149,7 @@ public class TextLayoutManager: NSObject {
     /// the minimap) can swap in a subclass with custom drawing. Setting this forces a full redraw.
     public var lineFragmentRenderer: LineFragmentRenderer {
         didSet {
+            lineFragmentRenderer.renderDelegate = renderDelegate
             layoutView?.needsDisplay = true
         }
     }
@@ -339,6 +340,7 @@ public class TextLayoutManager: NSObject {
             textStorage: textStorage,
             invisibleCharacterDelegate: invisibleCharacterDelegate
         )
+        self.lineFragmentRenderer.renderDelegate = renderDelegate
         self.invisibleCharacterDelegate = invisibleCharacterDelegate
         super.init()
         // `renderDelegate.didSet` is skipped during init because the property is written directly before `super.init`.

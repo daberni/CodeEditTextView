@@ -87,6 +87,7 @@ class DraggingTextRenderer: NSView {
             textStorage: layoutManager.textStorage,
             invisibleCharacterDelegate: layoutManager.invisibleCharacterDelegate
         )
+        renderer.renderDelegate = layoutManager.renderDelegate
         for line in layoutManager.lineStorage.linesInRange(fullRange) {
             drawLine(line, context: context, renderer: renderer)
         }

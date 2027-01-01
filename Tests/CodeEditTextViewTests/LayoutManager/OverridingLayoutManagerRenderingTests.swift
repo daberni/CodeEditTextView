@@ -12,6 +12,7 @@ class MockRenderDelegate: TextLayoutManagerRenderDelegate {
     ) -> Void)?
 
     var estimatedLineHeightOverride: (() -> CGFloat)?
+    var foregroundColors: (NSRange) -> [(range: NSRange, color: NSColor)] = { _ in [] }
 
     func prepareForDisplay( // swiftlint:disable:this function_parameter_count
         textLine: TextLine,
@@ -38,6 +39,10 @@ class MockRenderDelegate: TextLayoutManagerRenderDelegate {
 
     func estimatedLineHeight() -> CGFloat? {
         estimatedLineHeightOverride?()
+    }
+
+    func foregroundColors(in range: NSRange) -> [(range: NSRange, color: NSColor)] {
+        foregroundColors(range)
     }
 }
 
@@ -108,5 +113,40 @@ struct OverridingLayoutManagerRenderingTests {
 
         #expect(layoutManager.estimateLineHeight() == 1.0)
         #expect(layoutManager.estimatedHeight() == 4.0) // 4 lines, each 1 high
+    }
+
+    /// Colors of the delegate show in the drawn text, for a range of the document and not of the line.
+    @Test
+    func delegateColorsTheDrawnText() throws {
+        func redPixels() throws -> Int {
+            let line = try #require(layoutManager.textLineForIndex(1))
+            let fragment = try #require(line.data.lineFragments.first)
+            let image = try #require(NSBitmapImageRep(
+                bitmapDataPlanes: nil,
+                pixelsWide: 40,
+                pixelsHigh: 40,
+                bitsPerSample: 8,
+                samplesPerPixel: 4,
+                hasAlpha: true,
+                isPlanar: false,
+                colorSpaceName: .deviceRGB,
+                bytesPerRow: 0,
+                bitsPerPixel: 0
+            ))
+            let context = try #require(NSGraphicsContext(bitmapImageRep: image)).cgContext
+            layoutManager.lineFragmentRenderer.draw(lineFragment: fragment.data, in: context, yPos: 0)
+            return (0..<1600).count {
+                guard let color = image.colorAt(x: $0 % 40, y: $0 / 40) else { return false }
+                return color.alphaComponent > 0.5 && color.redComponent > color.blueComponent + 0.3
+            }
+        }
+        layoutManager.layoutLines(in: NSRect(x: 0, y: 0, width: 1000, height: 1000))
+        #expect(try redPixels() == 0)
+
+        mockDelegate.foregroundColors = { _ in [(NSRange(location: 2, length: 1), .red)] }
+        #expect(try redPixels() > 0)
+
+        mockDelegate.foregroundColors = { _ in [(NSRange(location: 0, length: 1), .red)] }
+        #expect(try redPixels() == 0)
     }
 }
